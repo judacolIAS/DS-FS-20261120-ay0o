@@ -1,0 +1,23 @@
+# Dependencies
+node_modules/
+.pnpm-store/
+# Build artifacts
+dist/
+build/
+*.tsbuildinfo
+# Environment and credentials
+.env
+.env.*
+!.env.example
+# Testing
+coverage/
+playwright-report/
+test-results/
+# Logs
+*.log
+# IDE and OS
+.DS_Store
+Thumbs.db
+# Claude local configuration
+.claude/settings.local.json
+CLAUDE.local.md
