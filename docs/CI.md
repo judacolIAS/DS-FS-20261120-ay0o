@@ -15,7 +15,7 @@ Everything below runs from the repo root and avoids shell-specific syntax: envir
 
 - `db:migrate*` without `:test` target the **development** database from `.env`; the `:test` variants force `NODE_ENV=test` and therefore `TEST_DATABASE_URL` only (name must end in `_test`).
 - `format` rewrites files; `.prettierignore` deliberately skips generated shadcn files, the shadcn token sheet (`index.css`, `lib/utils.ts`) and the hand-authored dev `compose.yaml`.
-- `check` = `lint` + `format:check` + `typecheck` + `test` + `build`. It needs no database, Docker or browsers.
+- `check` = `lint` + `format:check` + `typecheck` + `test` + `test:tooling` + `build`. It needs no database, Docker or browsers.
 - `check:full` = `check` + `test:integration` + `playwright test` (all projects: Chromium, Chrome, Edge, Firefox, mobile, visual). It needs the test database, installed Chrome/Edge, and, for visual specs, baselines for the current OS (only `-win32` exist today).
 
 ## GitHub Actions (`.github/workflows/`)
@@ -24,11 +24,11 @@ All workflows: permissions `contents: read`, no secrets, no registry login, no d
 
 ### `ci.yml` — pull requests, push to `main`, manual (fast path)
 
-| Job           | Gates                                                                                                                                                                                                                                             |
-| ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `quality`     | frozen install, `deps:audit` (fails on high/critical), full `pnpm audit` (informational), lint, format:check, typecheck, `test:coverage` (includes jsdom axe checks), build; uploads coverage                                                     |
-| `integration` | ephemeral `postgres:17` service as `assessment_test`; `db:migrate:test`, `db:migrate:status:test`, `test:integration`                                                                                                                             |
-| `e2e-smoke`   | same service container; Chromium only; `test:e2e:ci` = `@smoke` + `@a11y` (axe, WCAG 2.x A/AA tags) against its own API (`NODE_ENV=test`) and dedicated `assessment_e2e_test` database; uploads `playwright-report` and `test-results` on failure |
+| Job           | Gates                                                                                                                                                                                                                                                                                             |
+| ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `quality`     | frozen install, `deps:audit` (fails on high/critical), full `pnpm audit` (informational), lint, format:check, typecheck, `test:coverage` (includes jsdom axe checks), `test:tooling` (Playwright run-guard tests), build; uploads coverage                                                        |
+| `integration` | ephemeral `postgres:17` service as `assessment_test`; `db:migrate:test`, `db:migrate:status:test`, `test:integration`                                                                                                                                                                             |
+| `e2e-smoke`   | same service container; Chromium only; `test:e2e:ci` = `@smoke` + `@a11y` (axe, WCAG 2.x A/AA tags) against its own API (`NODE_ENV=test`) and dedicated `assessment_e2e_test` database; uploads `playwright-report` and `test-results` (traces, screenshots and the API log `api.log`) on failure |
 
 ### `docker.yml` — image build validation (path-filtered on PRs, push to `main`, manual)
 
@@ -37,6 +37,10 @@ All workflows: permissions `contents: read`, no secrets, no registry login, no d
 ### `extended.yml` — extended browser matrix (manual only)
 
 `workflow_dispatch` only. Matrix `chromium`, `chrome`, `msedge`, `firefox`, `mobile` (fail-fast off, one PostgreSQL service per job), functional specs only. Run it before releases or when touching cross-browser behaviour.
+
+### Playwright run guard
+
+Locally, all Playwright scripts run through `scripts/run-playwright.mjs` (one run per checkout, see `docs/TESTING.md`). CI runners are isolated machines, so `extended.yml` calls Playwright directly.
 
 ### Visual baselines
 

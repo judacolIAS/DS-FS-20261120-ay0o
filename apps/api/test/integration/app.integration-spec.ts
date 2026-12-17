@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Post, Query } from '@nestjs/common';
+import { Body, Controller, Get, Logger, Post, Query } from '@nestjs/common';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { Test } from '@nestjs/testing';
 import { IsInt, IsString, Length } from 'class-validator';
@@ -92,6 +92,39 @@ describe('API infrastructure (real test database)', () => {
         expect(res.body).toMatchObject({ status: 503, title: 'Service Unavailable' });
         expect(JSON.stringify(res.body)).not.toMatch(/database|postgres|ECONN|localhost/i);
       } finally {
+        await broken.close();
+      }
+    });
+    it('logs the underlying reason of a readiness failure with the request id, without secrets', async () => {
+      const broken = await createApp();
+      const warn = jest.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
+      try {
+        await broken.get(DataSource).destroy();
+        const res = await request(broken.getHttpServer())
+          .get('/api/health/ready')
+          .set('x-request-id', 'readiness-diagnostics-1')
+          .expect(503);
+        expect(res.headers['x-request-id']).toBe('readiness-diagnostics-1');
+
+        const entries = warn.mock.calls
+          .map(([entry]) => entry as Record<string, unknown>)
+          .filter((entry) => entry.msg === 'readiness check failed');
+        expect(entries).toHaveLength(1);
+        expect(entries[0]).toMatchObject({
+          check: 'database',
+          requestId: 'readiness-diagnostics-1',
+          errorName: expect.any(String) as string,
+        });
+
+        const logged = JSON.stringify(entries);
+        const password = new URL(process.env.TEST_DATABASE_URL ?? 'postgresql://x:y@h/db_test')
+          .password;
+        expect(logged).not.toMatch(/postgres(ql)?:\/\//);
+        if (password !== '') {
+          expect(logged).not.toContain(password);
+        }
+      } finally {
+        warn.mockRestore();
         await broken.close();
       }
     });

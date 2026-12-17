@@ -38,11 +38,12 @@ export default defineConfig({
 
   // Dedicated environment: own API (NODE_ENV=test) on its own port against the
   // E2E database, plus the production web build served by `vite preview`.
-  // `e2e:start` drops/recreates the database and runs migrations first.
+  // `e2e:start` (via start-api.mjs, which also keeps test-results/api.log) drops/recreates the
+  // database and runs migrations first.
   // Playwright stops both servers and `global-teardown` drops the database.
   webServer: [
     {
-      command: 'pnpm --filter api e2e:start',
+      command: 'node tests/e2e/support/start-api.mjs',
       url: `http://127.0.0.1:${E2E_API_PORT}/api/health/ready`,
       env: envWith({
         NODE_ENV: 'test',

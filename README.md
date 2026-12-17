@@ -51,33 +51,34 @@ Needs `POSTGRES_USER`, `POSTGRES_PASSWORD` (URL-safe) and `POSTGRES_DB` from `.e
 
 ## Tests and quality gates
 
-| Command                                         | Purpose                                                            | Needs                 |
-| ----------------------------------------------- | ------------------------------------------------------------------ | --------------------- |
-| `pnpm check`                                    | lint, format:check, typecheck, unit/component tests, build         | nothing               |
-| `pnpm test` / `pnpm test:coverage`              | API Jest + web Vitest (jsdom, MSW, axe)                            | nothing               |
-| `pnpm db:up:test`, then `pnpm test:integration` | API Supertest against the isolated `assessment_test` database      | test DB (:5433)       |
-| `pnpm test:e2e:ci`                              | Chromium `@smoke` + `@a11y` (axe) against its own API/DB/web build | test DB               |
-| `pnpm test:e2e` / `test:a11y`                   | all functional specs / accessibility only (Chromium)               | test DB               |
-| `pnpm test:browsers`                            | Chromium, Chrome, Edge, Firefox, mobile emulation                  | test DB, Chrome, Edge |
-| `pnpm test:visual`                              | screenshots against reviewed `-win32` baselines                    | test DB, Windows      |
-| `pnpm check:full`                               | `check` + integration + every Playwright project                   | all of the above      |
-| `pnpm deps:audit`                               | dependency audit, fails on high/critical                           | network               |
+| Command                                         | Purpose                                                                     | Needs                 |
+| ----------------------------------------------- | --------------------------------------------------------------------------- | --------------------- |
+| `pnpm check`                                    | lint, format:check, typecheck, unit/component tests, run-guard tests, build | nothing               |
+| `pnpm test` / `pnpm test:coverage`              | API Jest + web Vitest (jsdom, MSW, axe)                                     | nothing               |
+| `pnpm db:up:test`, then `pnpm test:integration` | API Supertest against the isolated `assessment_test` database               | test DB (:5433)       |
+| `pnpm test:e2e:ci`                              | Chromium `@smoke` + `@a11y` (axe) against its own API/DB/web build          | test DB               |
+| `pnpm test:e2e` / `test:a11y`                   | all functional specs / accessibility only (Chromium)                        | test DB               |
+| `pnpm test:browsers`                            | Chromium, Chrome, Edge, Firefox, mobile emulation                           | test DB, Chrome, Edge |
+| `pnpm test:visual`                              | screenshots against reviewed `-win32` baselines                             | test DB, Windows      |
+| `pnpm check:full`                               | `check` + integration + every Playwright project                            | all of the above      |
+| `pnpm deps:audit`                               | dependency audit, fails on high/critical                                    | network               |
 
 Script catalogue and GitHub Actions: `docs/CI.md`. Strategy, manual a11y checklist, baseline policy: `docs/TESTING.md`.
 
 ## Troubleshooting
 
-| Symptom                                                | Cause / fix                                                                                                   |
-| ------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------- |
-| `corepack` not found / wrong pnpm version              | Node 26 ships no Corepack; install pnpm 12.29.0 with npm                                                      |
-| `/api/health/ready` returns 503                        | database not reachable: `pnpm db:up` (and check `DATABASE_URL`)                                               |
-| API/tests refuse to start mentioning the test database | `TEST_DATABASE_URL` must be set and its database name must end in `_test`                                     |
-| Integration/E2E cannot connect                         | start the test database: `pnpm db:up:test` (port 5433)                                                        |
-| E2E fails to start: port 3100 or 5180 in use           | a stale E2E process: `netstat -ano \| findstr :3100`, then `taskkill /PID <pid> /F` for your own process only |
-| `test:browsers` fails for `chrome`/`msedge`            | those projects need real Chrome/Edge installed; run `pnpm test:e2e` for Chromium only                         |
-| `test:visual` fails on Linux/macOS                     | baselines exist only for Windows; do not regenerate to pass (`docs/TESTING.md`)                               |
-| `docker:up` says a variable is not set                 | `POSTGRES_USER/PASSWORD/DB` missing from `.env`                                                               |
-| A web test fails with "Unmocked network request"       | add an MSW handler; unmocked requests intentionally fail tests                                                |
+| Symptom                                                                  | Cause / fix                                                                                                    |
+| ------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------- |
+| `corepack` not found / wrong pnpm version                                | Node 26 ships no Corepack; install pnpm 12.29.0 with npm                                                       |
+| `/api/health/ready` returns 503                                          | database not reachable: `pnpm db:up` (and check `DATABASE_URL`)                                                |
+| API/tests refuse to start mentioning the test database                   | `TEST_DATABASE_URL` must be set and its database name must end in `_test`                                      |
+| Integration/E2E cannot connect                                           | start the test database: `pnpm db:up:test` (port 5433)                                                         |
+| E2E fails to start: port 3100 or 5180 in use                             | a stale E2E process: `netstat -ano \| findstr :3100`, then `taskkill /PID <pid> /F` for your own process only  |
+| `test:browsers` fails for `chrome`/`msedge`                              | those projects need real Chrome/Edge installed; run `pnpm test:e2e` for Chromium only                          |
+| `test:visual` fails on Linux/macOS                                       | baselines exist only for Windows; do not regenerate to pass (`docs/TESTING.md`)                                |
+| Playwright exits with code 2: "Another Playwright run is already active" | one Playwright run per checkout; wait for it, or delete `.playwright-run.lock` if you are sure none is running |
+| `docker:up` says a variable is not set                                   | `POSTGRES_USER/PASSWORD/DB` missing from `.env`                                                                |
+| A web test fails with "Unmocked network request"                         | add an MSW handler; unmocked requests intentionally fail tests                                                 |
 
 ## Architecture and documents
 

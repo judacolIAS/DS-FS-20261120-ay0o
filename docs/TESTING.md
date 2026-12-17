@@ -27,7 +27,7 @@ All commands run from the repo root. Full catalogue and CI mapping: `docs/CI.md`
 | `pnpm test:visual`        | Screenshot comparison against reviewed baselines (Chromium; baselines are OS-specific)               | `db:up:test`               |
 | `pnpm test:visual:update` | Regenerates baselines. **Review the PNGs before committing them**                                    | `db:up:test`               |
 | `pnpm test:e2e:report`    | Opens the last HTML report (traces/screenshots are kept for failures)                                | —                          |
-| `pnpm check`              | Fast gate: lint, format:check, typecheck, unit/component tests, builds                               | nothing                    |
+| `pnpm check`              | Fast gate: lint, format:check, typecheck, unit/component tests, run-guard tests, builds              | nothing                    |
 | `pnpm check:full`         | `check` + `test:integration` + every Playwright project (browsers, a11y, visual)                     | `db:up:test`, Chrome, Edge |
 
 Aliases kept: `test:web`, `test:web:coverage`, `test:e2e:visual` (= `test:visual`), `test:e2e:update-visual` (= `test:visual:update`), `db:test:up` (= `db:up:test`).
@@ -45,6 +45,9 @@ Note: `test:e2e` used to run the browser matrix; that is now `test:browsers`.
   The log line `terminating connection due to administrator command` at the end is expected: teardown force-drops the database while the API is still connected.
 - Drop/create helpers refuse any database name not ending in `_e2e_test`.
 - Run integration and E2E one after the other, not concurrently (they share the test PostgreSQL container, though not the database).
+- **One Playwright run per checkout.** Every root script that runs Playwright goes through `scripts/run-playwright.mjs`, which takes `.playwright-run.lock` (git-ignored) _before_ Playwright starts. Playwright wipes `test-results/` at startup and every run shares ports 3100/5180 and the `_e2e_test` database, so a second concurrent run used to break the first (5 `ENOENT` failures reproduced, `docs/DIAGNOSTICS.md` D-08). A second invocation now prints which run holds the lock, starts nothing, touches nothing and exits with code 2. The lock is released on normal exit and on Ctrl+C/SIGTERM; a lock whose guard and Playwright processes are both gone (crash, kill) is replaced automatically. Parallel workers inside one run are unchanged. Calling `playwright test` directly bypasses the guard and is unsupported. Different checkouts still share ports and database, so they cannot run Playwright at the same time either (the second aborts on the port check; per-checkout ports/database are a deferred improvement, D-08).
+- **Server-side diagnostics.** The E2E API output is kept in `test-results/api.log` (also uploaded with the CI failure artifact). A failing readiness probe logs a `readiness check failed` line with the request id and a sanitized error name/code/message (URLs and credentials are redacted; the HTTP response is unchanged).
+- The guard has its own tests: `pnpm test:tooling` (Node test runner, part of `pnpm check`).
 
 ## What is automated and what is not
 

@@ -47,6 +47,8 @@ jobs:
       - run: pnpm typecheck
       - name: Unit and component tests with coverage
         run: pnpm test:coverage
+      - name: Tooling tests (Playwright run guard)
+        run: pnpm test:tooling
       - run: pnpm build
       - name: Upload coverage
         if: ${{ !cancelled() }}
