@@ -1,0 +1,47 @@
+name: Docker build validation
+
+# Builds the images and validates the Compose files. Nothing is pushed, published or deployed,
+# and no registry login or secret is used. Path-filtered so ordinary pull requests stay fast.
+on:
+  push:
+    branches: [main]
+  pull_request:
+    paths:
+      - 'apps/*/Dockerfile'
+      - 'apps/web/nginx.conf'
+      - 'compose.yaml'
+      - 'compose.full.yaml'
+      - '.dockerignore'
+      - '.nvmrc'
+      - 'package.json'
+      - 'apps/*/package.json'
+      - 'pnpm-lock.yaml'
+      - 'pnpm-workspace.yaml'
+      - '.github/workflows/docker.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: docker-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Compose config and image build (no push)
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      # Throwaway values only needed so Compose can interpolate; containers are never started.
+      POSTGRES_USER: assessment
+      POSTGRES_PASSWORD: ci_only_password
+      POSTGRES_DB: assessment
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Validate the Compose files
+        run: docker compose -f compose.yaml -f compose.full.yaml config --quiet
+      - name: Build api and web images (not pushed)
+        run: docker compose -f compose.yaml -f compose.full.yaml build

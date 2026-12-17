@@ -5,3 +5,7 @@ playwright-report
 test-results
 pnpm-lock.yaml
 apps/web/src/components/ui
+# Generated shadcn token sheet / helper and the hand-authored dev compose file: keep as authored.
+apps/web/src/index.css
+apps/web/src/lib/utils.ts
+compose.yaml

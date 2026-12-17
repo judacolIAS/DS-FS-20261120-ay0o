@@ -5,8 +5,9 @@ Domain-independent only: no business entities, authentication or global client s
 ## Commands (PowerShell, repo root)
 
 ```powershell
-pnpm dev            # API (http://localhost:3000)   — terminal 1
-pnpm dev:web        # web (http://localhost:5173)   — terminal 2; /api is proxied to the API
+pnpm db:up && pnpm db:migrate   # database + schema (first time)
+pnpm dev            # API (http://localhost:3000) and web (http://localhost:5173) in parallel; /api is proxied to the API
+pnpm dev:web        # web only
 pnpm lint; pnpm typecheck; pnpm build   # run for api and web
 ```
 
@@ -41,7 +42,7 @@ src/
 
 ## Verification and limitations
 
-At the time of writing there is **no frontend test runner**
-(Vitest/RTL, axe, Playwright are not installed), so unit/a11y/visual tests are not implemented.
-WCAG 2.2 AA is a target, not a claim: no axe run or manual screen-reader review has been done.
+Tests: Vitest + Testing Library + MSW + axe-core (`pnpm test:web`), Playwright end-to-end, accessibility and visual
+specs from the repo root; see `docs/TESTING.md`. WCAG 2.2 AA is a target, not a claim: automated axe checks and a
+manual keyboard checklist exist, but no screen-reader review has been done.
 The production bundle is a single ~745 kB chunk (no route-level code splitting yet).

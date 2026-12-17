@@ -7,11 +7,11 @@ Local development (`compose.yaml`, `pnpm dev`, `pnpm dev:web`) and the test data
 
 ```powershell
 # Needs POSTGRES_USER, POSTGRES_PASSWORD, POSTGRES_DB (root .env or --env-file). Password must be URL-safe.
-pnpm docker:full:config     # print the merged configuration
-pnpm docker:full:up         # build, start, wait until healthy   (http://localhost:8080)
-pnpm docker:full:ps
-pnpm docker:full:logs
-pnpm docker:full:down       # stops/removes only this project; add -v to also delete its database volume
+pnpm docker:config     # print the merged configuration
+pnpm docker:up         # build, start, wait until healthy   (http://localhost:8080)
+pnpm docker:ps
+pnpm docker:logs
+pnpm docker:down       # stops/removes only this project; add -v to also delete its database volume
 ```
 
 Equivalent raw command: `docker compose -f compose.yaml -f compose.full.yaml up -d --build --wait`.

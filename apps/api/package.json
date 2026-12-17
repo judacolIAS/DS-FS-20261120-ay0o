@@ -25,7 +25,9 @@
     "migration:run": "typeorm-ts-node-commonjs -d src/database/data-source.ts migration:run",
     "migration:show": "typeorm-ts-node-commonjs -d src/database/data-source.ts migration:show",
     "migration:revert": "typeorm-ts-node-commonjs -d src/database/data-source.ts migration:revert",
-    "e2e:start": "ts-node test/support/prepare-e2e-database.ts && node dist/main"
+    "e2e:start": "ts-node test/support/prepare-e2e-database.ts && node dist/main",
+    "dev": "nest start --watch",
+    "test:coverage": "jest --coverage"
   },
   "dependencies": {
     "@nestjs/common": "^11.0.1",
