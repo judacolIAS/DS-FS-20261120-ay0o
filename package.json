@@ -7,7 +7,20 @@
   "engines": {
     "node": "26.x"
   },
-  "scripts": {},
+  "scripts": {
+    "dev": "pnpm --filter api start:dev",
+    "build": "pnpm --filter api build",
+    "lint": "pnpm --filter api lint",
+    "typecheck": "pnpm --filter api typecheck",
+    "test": "pnpm --filter api test",
+    "test:integration": "pnpm --filter api test:integration",
+    "db:up": "docker compose up -d db",
+    "db:up:test": "docker compose --profile test up -d db-test",
+    "db:migrate": "pnpm --filter api migration:run",
+    "db:migrate:status": "pnpm --filter api migration:show",
+    "db:migrate:revert": "pnpm --filter api migration:revert",
+    "format:check": "pnpm --filter api format:check"
+  },
   "devDependencies": {
     "prettier": "^3.10.3"
   }

@@ -224,6 +224,9 @@ importers:
       dotenv:
         specifier: ^18.0.10
         version: 18.0.10
+      express:
+        specifier: ^5.2.1
+        version: 5.2.1(supports-color@8.1.1)
       helmet:
         specifier: ^9.0.0
         version: 9.0.0

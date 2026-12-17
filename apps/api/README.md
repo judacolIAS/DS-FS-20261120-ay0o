@@ -1,98 +1,76 @@
-<p align="center">
-  <a href="http://nestjs.com/" target="blank"><img src="https://nestjs.com/img/logo-small.svg" width="120" alt="Nest Logo" /></a>
-</p>
+# API (NestJS) — backend foundation
 
-[circleci-image]: https://img.shields.io/circleci/build/github/nestjs/nest/master?token=abc123def456
-[circleci-url]: https://circleci.com/gh/nestjs/nest
+Domain-independent infrastructure only: no business entities, auth or endpoints beyond health.
 
-  <p align="center">A progressive <a href="http://nodejs.org" target="_blank">Node.js</a> framework for building efficient and scalable server-side applications.</p>
-    <p align="center">
-<a href="https://www.npmjs.com/~nestjscore" target="_blank"><img src="https://img.shields.io/npm/v/@nestjs/core.svg" alt="NPM Version" /></a>
-<a href="https://www.npmjs.com/~nestjscore" target="_blank"><img src="https://img.shields.io/npm/l/@nestjs/core.svg" alt="Package License" /></a>
-<a href="https://www.npmjs.com/~nestjscore" target="_blank"><img src="https://img.shields.io/npm/dm/@nestjs/common.svg" alt="NPM Downloads" /></a>
-<a href="https://circleci.com/gh/nestjs/nest" target="_blank"><img src="https://img.shields.io/circleci/build/github/nestjs/nest/master" alt="CircleCI" /></a>
-<a href="https://discord.gg/G7Qnnhy" target="_blank"><img src="https://img.shields.io/badge/discord-online-brightgreen.svg" alt="Discord"/></a>
-<a href="https://opencollective.com/nest#backer" target="_blank"><img src="https://opencollective.com/nest/backers/badge.svg" alt="Backers on Open Collective" /></a>
-<a href="https://opencollective.com/nest#sponsor" target="_blank"><img src="https://opencollective.com/nest/sponsors/badge.svg" alt="Sponsors on Open Collective" /></a>
-  <a href="https://paypal.me/kamilmysliwiec" target="_blank"><img src="https://img.shields.io/badge/Donate-PayPal-ff3f59.svg" alt="Donate us"/></a>
-    <a href="https://opencollective.com/nest#sponsor"  target="_blank"><img src="https://img.shields.io/badge/Support%20us-Open%20Collective-41B883.svg" alt="Support us"></a>
-  <a href="https://twitter.com/nestframework" target="_blank"><img src="https://img.shields.io/twitter/follow/nestframework.svg?style=social&label=Follow" alt="Follow us on Twitter"></a>
-</p>
-  <!--[![Backers on Open Collective](https://opencollective.com/nest/backers/badge.svg)](https://opencollective.com/nest#backer)
-  [![Sponsors on Open Collective](https://opencollective.com/nest/sponsors/badge.svg)](https://opencollective.com/nest#sponsor)-->
+## Commands (PowerShell, from the repo root)
 
-## Description
+```powershell
+pnpm install
+Copy-Item .env.example .env          # once; .env is git-ignored
+pnpm db:up                           # dev PostgreSQL (docker compose)
+pnpm db:up:test                      # isolated test PostgreSQL on :5433 (tmpfs, discarded on stop)
+pnpm db:migrate                      # apply migrations (never run automatically)
+pnpm dev                             # watch mode; API on http://localhost:3000/api
 
-[Nest](https://github.com/nestjs/nest) framework TypeScript starter repository.
-
-## Project setup
-
-```bash
-$ pnpm install
+pnpm lint; pnpm typecheck; pnpm build
+pnpm test                            # unit tests, no database needed
+pnpm test:integration                # HTTP + real test database (requires db:up:test)
 ```
 
-## Compile and run the project
+Migration scripts (run from `apps/api`, or `pnpm --filter api <script>`):
 
-```bash
-# development
-$ pnpm run start
+| Script                                              | Purpose                                                    |
+| --------------------------------------------------- | ---------------------------------------------------------- |
+| `migration:generate src/database/migrations/<Name>` | diff entities vs. database, write a migration              |
+| `migration:create src/database/migrations/<Name>`   | empty migration                                            |
+| `migration:run` / `migration:show`                  | apply pending / list status (`[X]` applied, `[ ]` pending) |
+| `migration:revert`                                  | undo the last applied migration                            |
 
-# watch mode
-$ pnpm run start:dev
+Set `NODE_ENV=test` (`$env:NODE_ENV = 'test'`) to point the CLI at the test database.
+`pnpm test:integration` applies pending migrations to the test database automatically (Jest global setup).
 
-# production mode
-$ pnpm run start:prod
+Endpoints: `GET /api/health/live` (no dependencies), `GET /api/health/ready` (database ping, 503 when down),
+`/api/docs` (Swagger, only when `NODE_ENV=development` and `SWAGGER_ENABLED=true`).
+
+## Layout
+
+```
+src/
+  app.module.ts        root module (config, database, features)
+  app.setup.ts         configureApp(): every HTTP concern, shared by main.ts and tests
+  main.ts              runtime entry point
+  config/              Joi env schema, root .env resolution, loadEnv() for non-Nest code
+  database/            shared TypeORM options, CLI data source, migrations/
+  common/              cross-cutting only: http (filter, request id, validation), logging, pagination
+  health/              first feature module (liveness/readiness)
+test/
+  integration/         supertest against the real app + test DB
+  support/             Jest env + global setup
 ```
 
-## Run tests
+New features go in `src/<feature>/` (module, controller, service, DTOs, `*.entity.ts`). Entities and migrations
+are discovered by glob (`**/*.entity.{ts,js}`, `database/migrations/*`), so no registry needs editing.
 
-```bash
-# unit tests
-$ pnpm run test
+## Decisions
 
-# e2e tests
-$ pnpm run test:e2e
+| Decision                                                                                                                                            | Why / consequence                                                                                                                                                                                                                           |
+| --------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `configureApp()` shared by runtime and tests                                                                                                        | Tests exercise the exact pipeline (prefix, pipes, filter, helmet, CORS).                                                                                                                                                                    |
+| Env validated by Joi at startup; typed `Env`; `.env` found by walking up to `pnpm-workspace.yaml`                                                   | Independent of cwd and OS path style; process variables override the file; fails fast with all problems listed and no secret values.                                                                                                        |
+| `NODE_ENV=test` uses `TEST_DATABASE_URL` only, and its DB name must end in `_test` and differ from `DATABASE_URL`                                   | A misconfigured test run cannot touch dev data. Enforced in `validateEnv`, covered by unit tests.                                                                                                                                           |
+| One `buildDataSourceOptions()` for runtime and CLI; `synchronize`, `dropSchema`, `migrationsRun` hard-coded `false`                                 | Schema changes only via reviewed migrations run explicitly.                                                                                                                                                                                 |
+| Own JSON logger (~60 lines) instead of pino/winston                                                                                                 | No new dependency; one JSON line per event; request log omits query string, headers and bodies. Swap for pino if log shipping/redaction needs grow.                                                                                         |
+| Own `express.json()` registration + error mapper                                                                                                    | Nest's default converts parser errors to `BadRequestException(err.message)`, and Node's JSON messages can echo body fragments. Registering the parser first makes Nest skip its own; errors get fixed messages (400/413). Body limit 100kb. |
+| RFC 9457-style errors (`application/problem+json`: `type`, `title`, `status`, `detail`, `instance`, plus `requestId` and `errors[]` for validation) | Stable contract; 5xx always return a generic `detail`, real cause only in logs. `type` is `about:blank` (no problem-type URIs defined yet).                                                                                                 |
+| Offset pagination, `limit` ≤ 100, `page` ≤ 10 000                                                                                                   | Bounded cost per request; deep offset scans are O(offset). Switch to keyset pagination if a table needs deep paging.                                                                                                                        |
+| Swagger only in `development`; CSP is relaxed only then                                                                                             | Swagger UI needs inline scripts. Production/test keep Helmet defaults.                                                                                                                                                                      |
+| `@nestjs/throttler` is installed but **not** wired                                                                                                  | No requirement yet; adding it is a one-module change when needed.                                                                                                                                                                           |
 
-# test coverage
-$ pnpm run test:cov
-```
+## Verified behaviour and limits
 
-## Deployment
-
-When you're ready to deploy your NestJS application to production, there are some key steps you can take to ensure it runs as efficiently as possible. Check out the [deployment documentation](https://docs.nestjs.com/deployment) for more information.
-
-If you are looking for a cloud-based platform to deploy your NestJS application, check out [Mau](https://mau.nestjs.com), our official platform for deploying NestJS applications on AWS. Mau makes deployment straightforward and fast, requiring just a few simple steps:
-
-```bash
-$ pnpm install -g @nestjs/mau
-$ mau deploy
-```
-
-With Mau, you can deploy your application in just a few clicks, allowing you to focus on building features rather than managing infrastructure.
-
-## Resources
-
-Check out a few resources that may come in handy when working with NestJS:
-
-- Visit the [NestJS Documentation](https://docs.nestjs.com) to learn more about the framework.
-- For questions and support, please visit our [Discord channel](https://discord.gg/G7Qnnhy).
-- To dive deeper and get more hands-on experience, check out our official video [courses](https://courses.nestjs.com/).
-- Deploy your application to AWS with the help of [NestJS Mau](https://mau.nestjs.com) in just a few clicks.
-- Visualize your application graph and interact with the NestJS application in real-time using [NestJS Devtools](https://devtools.nestjs.com).
-- Need help with your project (part-time to full-time)? Check out our official [enterprise support](https://enterprise.nestjs.com).
-- To stay in the loop and get updates, follow us on [X](https://x.com/nestframework) and [LinkedIn](https://linkedin.com/company/nestjs).
-- Looking for a job, or have a job to offer? Check out our official [Jobs board](https://jobs.nestjs.com).
-
-## Support
-
-Nest is an MIT-licensed open source project. It can grow thanks to the sponsors and support by the amazing backers. If you'd like to join them, please [read more here](https://docs.nestjs.com/support).
-
-## Stay in touch
-
-- Author - [Kamil Myśliwiec](https://twitter.com/kammysliwiec)
-- Website - [https://nestjs.com](https://nestjs.com/)
-- Twitter - [@nestframework](https://twitter.com/nestframework)
-
-## License
-
-Nest is [MIT licensed](https://github.com/nestjs/nest/blob/master/LICENSE).
+- Graceful shutdown: `enableShutdownHooks()` is enabled and closing the app releases the DB pool (integration-tested).
+  OS signal delivery (SIGTERM/SIGINT) was **not** verified on Windows, where Node cannot catch forced termination; verify in Docker/Linux.
+- Request ids are accepted from clients only if they match `[A-Za-z0-9._-]{1,128}`; otherwise a UUID is generated.
+- `trust proxy` is not configured; set it when deploying behind a reverse proxy.
+- No authentication/authorization; CORS allows no origin unless `CORS_ORIGINS` lists exact origins.
+- No migrations exist yet (no entities), so `migration:generate` reports "No changes".
