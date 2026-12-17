@@ -53,7 +53,8 @@ function ProbeCard({ title, description, probe, okLabel, failLabel }: ProbeCardP
           </Badge>
         ) : (
           <>
-            <Badge variant="destructive">
+            {/* Outline + destructive border: the tinted destructive variant fails 4.5:1 contrast at this size. */}
+            <Badge variant="outline" className="border-destructive">
               <CircleX aria-hidden="true" /> {failLabel}
             </Badge>
             {isApiError(probe.error) && probe.error.requestId !== undefined && (

@@ -11,8 +11,8 @@
     "dev": "pnpm --filter api start:dev",
     "build": "pnpm -r run build",
     "lint": "pnpm -r run lint",
-    "typecheck": "pnpm -r run typecheck",
-    "test": "pnpm --filter api test",
+    "typecheck": "pnpm -r run typecheck && pnpm typecheck:e2e",
+    "test": "pnpm -r run test",
     "test:integration": "pnpm --filter api test:integration",
     "db:up": "docker compose up -d db",
     "db:up:test": "docker compose --profile test up -d db-test",
@@ -20,9 +20,23 @@
     "db:migrate:status": "pnpm --filter api migration:show",
     "db:migrate:revert": "pnpm --filter api migration:revert",
     "format:check": "pnpm --filter api format:check",
-    "dev:web": "pnpm --filter web dev"
+    "dev:web": "pnpm --filter web dev",
+    "test:web": "pnpm --filter web test",
+    "test:web:coverage": "pnpm --filter web test:coverage",
+    "typecheck:e2e": "tsc -p tests/e2e/tsconfig.json",
+    "e2e:install": "playwright install chromium firefox",
+    "test:e2e:smoke": "pnpm build && playwright test --project=chromium --grep @smoke",
+    "test:e2e": "pnpm build && playwright test --project=chromium --project=chrome --project=msedge --project=firefox --project=mobile",
+    "test:e2e:visual": "pnpm build && playwright test --project=visual",
+    "test:e2e:update-visual": "pnpm build && playwright test --project=visual --update-snapshots",
+    "test:e2e:report": "playwright show-report",
+    "check": "pnpm lint && pnpm typecheck && pnpm test && pnpm test:integration && pnpm build"
   },
   "devDependencies": {
-    "prettier": "^3.10.3"
+    "@axe-core/playwright": "^4.14.1",
+    "@playwright/test": "^1.66.0",
+    "@types/node": "^24.19.5",
+    "prettier": "^3.10.3",
+    "typescript": "~5.9.3"
   }
 }

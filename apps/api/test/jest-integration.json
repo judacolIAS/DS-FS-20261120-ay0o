@@ -3,8 +3,11 @@
   "rootDir": ".",
   "testEnvironment": "node",
   "testRegex": "integration/.*\\.integration-spec\\.ts$",
-  "transform": { "^.+\\.(t|j)s$": "ts-jest" },
+  "transform": {
+    "^.+\\.(t|j)s$": "ts-jest"
+  },
   "setupFiles": ["<rootDir>/support/set-test-env.ts"],
   "globalSetup": "<rootDir>/support/global-setup.ts",
-  "testTimeout": 30000
+  "testTimeout": 30000,
+  "maxWorkers": 1
 }
