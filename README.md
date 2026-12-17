@@ -1,104 +1,134 @@
-# Full-stack assessment starter
+# Portal Líder — registro de pedidos de campaña (DS-FS-20261120-ay0o)
 
-Domain-independent starter: NestJS 11 + TypeORM + PostgreSQL 17 API (`apps/api`) and React 19 + Vite web app (`apps/web`) in a pnpm workspace. No business entities, authentication or domain endpoints exist yet (preparation mode; see `CLAUDE.md`).
+Corte vertical de **Parte 1** (API y persistencia) sobre un monolito NestJS 11 + TypeORM + PostgreSQL 17 (`apps/api`) y una base React (`apps/web`, sin pantalla de pedidos todavía). Estado detallado al final. Decisiones y supuestos: `DECISIONES.md`.
 
-## Prerequisites
+## Requisitos
 
-| Tool     | Version                                                                                                    |
-| -------- | ---------------------------------------------------------------------------------------------------------- |
-| Node.js  | 26 (`.nvmrc`)                                                                                              |
-| pnpm     | 12.29.0 (`packageManager`). Node 26 has no Corepack: `npm install -g pnpm@12.29.0`                         |
-| Docker   | Desktop with Compose v2 (verified with Docker 29.10 / Compose 5.8)                                         |
-| Browsers | `pnpm e2e:install` (Playwright Chromium/Firefox). Real Chrome and Edge are needed only for `test:browsers` |
+| Herramienta | Versión                                                               |
+| ----------- | --------------------------------------------------------------------- |
+| Node.js     | 26 (`.nvmrc`)                                                         |
+| pnpm        | 12.29.0 (`npm install -g pnpm@12.29.0`; Node 26 no trae Corepack)     |
+| Docker      | Docker Desktop con Compose v2 (PostgreSQL de desarrollo y de pruebas) |
 
-## Setup and startup (PowerShell, repo root)
+## Instalación y puesta en marcha (PowerShell, raíz del repositorio)
 
 ```powershell
 pnpm install --frozen-lockfile
-Copy-Item .env.example .env        # local-only throwaway credentials; .env is git-ignored
-pnpm db:up                         # development PostgreSQL on :5432
-pnpm db:migrate                    # apply migrations (none exist yet, so this is a no-op today)
-pnpm dev                           # API http://localhost:3000/api and web http://localhost:5173
+Copy-Item .env.example .env
+# Genera la llave de firma de los tokens y pégala en JWT_SECRET= dentro de .env (mínimo 32 caracteres):
+node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
+
+pnpm db:up              # PostgreSQL de desarrollo (puerto 5432)
+pnpm db:migrate         # crea las tablas (migración 1781000000000-PedidosCampana)
+pnpm db:seed            # datos de la sección 4.1 + 413 pedidos históricos (BORRA los datos de negocio de esa base)
+pnpm dev:api            # API en http://localhost:3000/api   (pnpm dev levanta además la web)
 ```
 
-## Environment (`.env`, validated at API startup; see `.env.example`)
+`pnpm db:seed` es determinista y repetible: cada ejecución deja exactamente el mismo estado (A-10233 → pedido `C14-000001`; A-10587 → 412 pedidos `C14-000002` a `C14-000413`; el siguiente pedido nuevo es `C14-000414`). No se ejecuta con `NODE_ENV=production`.
 
-| Variable                          | Purpose                                                                                            |
-| --------------------------------- | -------------------------------------------------------------------------------------------------- |
-| `NODE_ENV`, `LOG_LEVEL`           | runtime mode and log level                                                                         |
-| `API_PORT`, `WEB_PORT`            | ports (3000, 5173); the Vite proxy forwards `/api` to the API                                      |
-| `POSTGRES_*`, `DATABASE_URL`      | development database container and connection                                                      |
-| `TEST_DATABASE_URL`               | isolated test database on :5433; **the name must end in `_test`** or the API/tests refuse to start |
-| `CORS_ORIGINS`, `SWAGGER_ENABLED` | CORS allow-list; Swagger at `/api/docs` only when `NODE_ENV=development`                           |
-| `DB_POOL_MAX`, `DB_SSL`           | optional database tuning                                                                           |
-| `VITE_API_URL`                    | browser API base (default relative `/api`); only `VITE_*` reaches browser code                     |
-
-The API refuses to boot with invalid configuration.
-
-## Migrations
-
-`pnpm db:migrate`, `pnpm db:migrate:status`, `pnpm db:migrate:revert` target the development database; `pnpm db:migrate:test` and `db:migrate:status:test` target the test database. Create/generate through the API package: `pnpm --filter api migration:create src/database/migrations/<Name>` or `migration:generate` (see `apps/api/package.json`). `synchronize` is off everywhere.
-
-## Docker (full stack)
+### Token de prueba (no existe API de autenticación)
 
 ```powershell
-pnpm docker:config     # merged configuration
-pnpm docker:up         # build, migrate (one-shot), start api + web, wait for health -> http://localhost:8080
-pnpm docker:down       # stops only this Compose project
+$token = pnpm --silent token:lider --zona Z-112     # opciones: --sub, --rol (por defecto lider), --minutos (60)
 ```
 
-Needs `POSTGRES_USER`, `POSTGRES_PASSWORD` (URL-safe) and `POSTGRES_DB` from `.env`. Only `127.0.0.1:8080` is published. Details, hardening and verification: `docs/DEPLOYMENT.md`.
+El token se firma con `JWT_SECRET` (HS256) y trae `sub`, `rol`, `zona` y `exp`. La API solo confía en esos claims firmados.
 
-## Tests and quality gates
+### Ejemplos de uso
 
-| Command                                         | Purpose                                                                     | Needs                 |
-| ----------------------------------------------- | --------------------------------------------------------------------------- | --------------------- |
-| `pnpm check`                                    | lint, format:check, typecheck, unit/component tests, run-guard tests, build | nothing               |
-| `pnpm test` / `pnpm test:coverage`              | API Jest + web Vitest (jsdom, MSW, axe)                                     | nothing               |
-| `pnpm db:up:test`, then `pnpm test:integration` | API Supertest against the isolated `assessment_test` database               | test DB (:5433)       |
-| `pnpm test:e2e:ci`                              | Chromium `@smoke` + `@a11y` (axe) against its own API/DB/web build          | test DB               |
-| `pnpm test:e2e` / `test:a11y`                   | all functional specs / accessibility only (Chromium)                        | test DB               |
-| `pnpm test:browsers`                            | Chromium, Chrome, Edge, Firefox, mobile emulation                           | test DB, Chrome, Edge |
-| `pnpm test:visual`                              | screenshots against reviewed `-win32` baselines                             | test DB, Windows      |
-| `pnpm check:full`                               | `check` + integration + every Playwright project                            | all of the above      |
-| `pnpm deps:audit`                               | dependency audit, fails on high/critical                                    | network               |
+```powershell
+$h = @{ Authorization = "Bearer $token" }
+$base = 'http://localhost:3000/api/v1/campanas/C14-2026'
 
-Script catalogue and GitHub Actions: `docs/CI.md`. Strategy, manual a11y checklist, baseline policy: `docs/TESTING.md`.
+# Resumen (200)
+Invoke-RestMethod "$base/asesoras/A-10233/resumen" -Headers $h
 
-## Troubleshooting
+# Registrar un pedido (201). Envía SIEMPRE Idempotency-Key: así un reintento no duplica el pedido.
+$cuerpo = '{"codigoAsesora":"A-10233","lineas":[{"codigoProducto":"P-3301","cantidad":2},{"codigoProducto":"AV-901","cantidad":1}]}'
+Invoke-RestMethod "$base/pedidos" -Method Post -Headers ($h + @{ 'Idempotency-Key' = 'tableta-7-0001' }) -ContentType 'application/json' -Body $cuerpo
+```
 
-| Symptom                                                                  | Cause / fix                                                                                                    |
-| ------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------- |
-| `corepack` not found / wrong pnpm version                                | Node 26 ships no Corepack; install pnpm 12.29.0 with npm                                                       |
-| `/api/health/ready` returns 503                                          | database not reachable: `pnpm db:up` (and check `DATABASE_URL`)                                                |
-| API/tests refuse to start mentioning the test database                   | `TEST_DATABASE_URL` must be set and its database name must end in `_test`                                      |
-| Integration/E2E cannot connect                                           | start the test database: `pnpm db:up:test` (port 5433)                                                         |
-| E2E fails to start: port 3100 or 5180 in use                             | a stale E2E process: `netstat -ano \| findstr :3100`, then `taskkill /PID <pid> /F` for your own process only  |
-| `test:browsers` fails for `chrome`/`msedge`                              | those projects need real Chrome/Edge installed; run `pnpm test:e2e` for Chromium only                          |
-| `test:visual` fails on Linux/macOS                                       | baselines exist only for Windows; do not regenerate to pass (`docs/TESTING.md`)                                |
-| Playwright exits with code 2: "Another Playwright run is already active" | one Playwright run per checkout; wait for it, or delete `.playwright-run.lock` if you are sure none is running |
-| `docker:up` says a variable is not set                                   | `POSTGRES_USER/PASSWORD/DB` missing from `.env`                                                                |
-| A web test fails with "Unmocked network request"                         | add an MSW handler; unmocked requests intentionally fail tests                                                 |
+Contrato (sección 4.2 del enunciado): `POST /api/v1/campanas/{campana}/pedidos` → 201 `{numeroPedido, valorCatalogo, valorAyudasVenta, estado}` y `GET /api/v1/campanas/{campana}/asesoras/{codigo}/resumen` → 200 con los campos del enunciado (`cedula` y `cuentaPago` enmascaradas a los 4 últimos dígitos; el celular nunca se devuelve). Errores `{codigo, mensaje, campos:[{campo, mensaje}]}`:
 
-## Architecture and documents
+| Estado | `codigo`                                              | Cuándo                                                                                                             |
+| ------ | ----------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
+| 400    | `FORMATO_INVALIDO`                                    | formato, cantidades, 1–20 líneas, productos repetidos, `Idempotency-Key`; detalle por campo (`lineas[1].cantidad`) |
+| 401    | `NO_AUTENTICADO`                                      | token ausente, mal firmado, vencido, algoritmo distinto de HS256 o claims inválidos                                |
+| 403    | `ROL_NO_PERMITIDO`, `ZONA_NO_PERMITIDA`               | rol distinto de `lider`; asesora de otra zona (también en repeticiones idempotentes)                               |
+| 404    | `CAMPANA_`/`ASESORA_`/`PRODUCTO_NO_ENCONTRADO`        | campaña, asesora o producto inexistentes                                                                           |
+| 409    | `CUPO_INSUFICIENTE`, `CLAVE_IDEMPOTENCIA_REUTILIZADA` | el pedido supera el cupo; misma clave con otra solicitud                                                           |
+| 422    | `PEDIDO_MINIMO_NO_ALCANZADO`                          | menos de 100.000 en productos (las ayudas de venta no cuentan)                                                     |
 
-Feature-based modular monolith: NestJS modules (thin controllers, DTO validation, TypeORM migrations) and a feature-folder React SPA (TanStack Query, Zod-validated client). In containers nginx serves the SPA and proxies `/api`.
+### Idempotencia
 
-| Document                                                                          | Content                                                         |
-| --------------------------------------------------------------------------------- | --------------------------------------------------------------- |
-| `docs/ARCHITECTURE.md`, `docs/adr/`                                               | boundaries, DI, data flow, alternatives, scaling; decisions     |
-| `docs/REQUIREMENTS.md`, `docs/ASSESSMENT.md`                                      | specification (pending), traceability, rubric evidence, results |
-| `docs/IMPLEMENTATION_PLAN.md`                                                     | assessment-mode procedure and checkpoints                       |
-| `docs/DIAGNOSTICS.md`, `docs/RISK_REGISTER.md`                                    | real defects and fixes; risks with verification                 |
-| `docs/DELEGATION.md`                                                              | junior task template                                            |
-| `docs/TESTING.md`, `docs/CI.md`, `docs/DEPLOYMENT.md`, `docs/DEPENDENCY-AUDIT.md` | testing, CI, containers, advisories                             |
-| `apps/api/README.md`, `apps/web/README.md`                                        | per-app details                                                 |
+`Idempotency-Key` (1–128 caracteres `A-Za-z0-9._:-`) es opcional para no romper el contrato publicado. Con la clave: misma clave + misma solicitud (aunque las líneas vengan en otro orden) devuelve el **201 original** sin crear otro pedido ni consumir cupo; la misma clave con otra solicitud devuelve 409. El ámbito es (campaña, líder `sub`, clave). **Sin la clave no hay protección contra duplicados ante un reintento incierto**: los clientes deben enviarla.
 
-## Known limitations
+## Pruebas
 
-- Preparation state: no business functionality, authentication or authorization, and no migrations yet.
-- Visual baselines exist only for Windows and are not a CI gate; Safari/WebKit is not covered.
-- Manual accessibility review (keyboard checklist in `docs/TESTING.md`) is not recorded as done; automated axe is not a WCAG conformance claim.
-- Five moderate dependency advisories remain (not reachable here): `docs/DEPENDENCY-AUDIT.md`.
-- GitHub Actions workflows are statically validated only until they have run on GitHub.
-- Web bundle is one ~745 kB chunk (no route-level code splitting).
+```powershell
+pnpm check                                   # lint, formato, tipos, pruebas unitarias (API y web), pruebas de herramientas y build
+pnpm db:up:test                              # PostgreSQL aislado para pruebas (puerto 5433, base assessment_test)
+pnpm test:integration                        # 68 pruebas contra PostgreSQL real, incluidas las concurrentes y los seeds
+pnpm perf                                    # medición de rendimiento (resumen y registro); ver más abajo
+pnpm check:full                              # todo lo anterior + Playwright (todos los proyectos)
+```
+
+Las pruebas de integración nunca tocan la base de desarrollo: exigen una base cuyo nombre termina en `_test` (ver `docs/TESTING.md`). Cubren fronteras de escala, ganancia retroactiva, exclusión de ayudas de venta, pedido mínimo, cupo insuficiente, formatos inválidos, productos y asesoras inexistentes, zonas cruzadas, autenticación, enmascaramiento, idempotencia (incluida la carrera), reversión y sobregiro concurrente.
+
+### Medición de rendimiento
+
+```powershell
+pnpm db:up:test
+pnpm perf        # variables opcionales: PERF_RESUMENES, PERF_RESUMEN_CONCURRENCIA, PERF_PEDIDOS, PERF_PEDIDOS_CONCURRENCIA
+```
+
+Levanta la API real sobre la base `_test`, siembra, deja a A-10587 con 450 pedidos y mide por HTTP. Imprime entorno, carga y p50/p95/p99. Es una medición **local** (cliente y servidor en la misma máquina, sin red): no demuestra el objetivo de 1.200 tabletas. Resultado de la ejecución registrada: `DECISIONES.md` → "Qué probé y qué no".
+
+## Estructura de la Parte 1
+
+```
+apps/api/src/pedidos/
+  dominio/       políticas puras (escala, ganancia, mínimo, cupo, huella, máscara) y errores de negocio
+  aplicacion/    registrar-pedido.use-case.ts (transacción + bloqueo + idempotencia), resumen-asesora.use-case.ts
+  persistencia/  Asesora y Pedido (entidades), lectura de datos de referencia por campaña
+  auth/          verificación JWT HS256, guard de líder, generador de tokens de prueba
+  http/          controlador delgado, DTOs, filtro de errores del contrato
+apps/api/src/database/migrations/1781000000000-PedidosCampana.ts
+apps/api/src/database/seed/  datos de 4.1 y siembra determinista
+apps/api/test/integration/pedidos.integration-spec.ts
+apps/api/test/perf/medir-rendimiento.ts
+```
+
+## Variables de entorno (`.env`, validadas al arrancar; ver `.env.example`)
+
+`JWT_SECRET` (obligatoria, ≥ 32 caracteres, nunca en el código), `DATABASE_URL`, `TEST_DATABASE_URL` (el nombre de la base debe terminar en `_test`), `API_PORT`, `CORS_ORIGINS`, `LOG_LEVEL`, `DB_POOL_MAX`, `DB_SSL`, `POSTGRES_*`.
+
+## Otros comandos
+
+Despliegue completo en contenedores (`pnpm docker:up`, requiere `JWT_SECRET` en `.env`), pruebas de navegador (`pnpm test:e2e:ci`), auditoría de dependencias (`pnpm deps:audit`), migraciones (`pnpm db:migrate:status`, `pnpm db:migrate:revert`; variantes `:test`): ver `docs/CI.md`, `docs/TESTING.md`, `docs/DEPLOYMENT.md`.
+
+## Solución de problemas
+
+| Síntoma                                            | Causa / solución                                                                       |
+| -------------------------------------------------- | -------------------------------------------------------------------------------------- |
+| La API no arranca: `"JWT_SECRET" is required`      | falta la llave en `.env` (ver instalación)                                             |
+| 401 con un token recién generado                   | la API se inició con otro `JWT_SECRET`; reinicia la API tras cambiar `.env`            |
+| `pnpm token` muestra "ERR_PNPM_TOKEN_UNAUTHORIZED" | `token` es un comando de pnpm; usa `pnpm token:lider`                                  |
+| Las pruebas se niegan a ejecutarse                 | `TEST_DATABASE_URL` debe apuntar a una base que termine en `_test` (`pnpm db:up:test`) |
+| `relation "asesora" does not exist`                | falta `pnpm db:migrate` (o `pnpm db:migrate:test` para la base de pruebas)             |
+| Playwright sale con código 2                       | hay otra ejecución de Playwright activa en este repositorio (ver `docs/TESTING.md`)    |
+
+## Estado de implementación y limitaciones
+
+| Requisito                                                      | Estado                                                                                   |
+| -------------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
+| Dos endpoints y contratos 4.2, errores por campo               | implementado y probado (integración)                                                     |
+| Cálculo de ganancia/cupo/mínimo, políticas puras               | implementado y probado (unitarias e integración)                                         |
+| JWT HS256, zona en cada petición incluidas repeticiones        | implementado y probado                                                                   |
+| Bloqueo pesimista, sin sobregiro, número generado por la BD    | implementado y probado con transacciones concurrentes reales                             |
+| Idempotencia                                                   | implementado y probado; sin el encabezado no hay deduplicación (por diseño del contrato) |
+| Seed (412 pedidos, 18.640.000, 410.000 en ayudas)              | implementado y probado                                                                   |
+| Rendimiento (p95 resumen ≤ 300 ms, registro ≤ 500 ms)          | medido **en local**, ver `DECISIONES.md`; no verificado con 1.200 tabletas               |
+| Interfaz (Parte 2), INCIDENTE/RIESGOS/GUIA-EXTENSION (Parte 3) | **no implementado** en este bloque                                                       |
+
+Limitaciones conocidas: los datos personales se guardan sin cifrar en la base; el JSON malformado responde con el formato `problem+json` de la infraestructura base (no el de la sección 4.2); la numeración usa una secuencia global; los históricos son fixtures con precios sintéticos (supuesto S-2); no hay limitación de tasa ni rotación de llaves.

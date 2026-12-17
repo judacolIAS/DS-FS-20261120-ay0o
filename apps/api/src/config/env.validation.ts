@@ -17,6 +17,8 @@ export interface Env {
   TEST_DATABASE_URL?: string;
   DB_POOL_MAX: number;
   DB_SSL: boolean;
+  /** HS256 key used to verify (and, in tools, sign) leader tokens. Never logged or returned. */
+  JWT_SECRET: string;
 }
 
 const postgresUrl = Joi.string().uri({ scheme: ['postgres', 'postgresql'] });
@@ -54,6 +56,7 @@ const envSchema = Joi.object<Env>({
   TEST_DATABASE_URL: postgresUrl.when('NODE_ENV', { is: 'test', then: Joi.required() }),
   DB_POOL_MAX: Joi.number().integer().min(1).max(100).default(10),
   DB_SSL: Joi.boolean().default(false),
+  JWT_SECRET: Joi.string().min(32).required(),
 });
 
 function isExactHttpOrigin(value: string): boolean {

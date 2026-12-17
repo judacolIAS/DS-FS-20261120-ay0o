@@ -27,7 +27,10 @@
     "migration:revert": "typeorm-ts-node-commonjs -d src/database/data-source.ts migration:revert",
     "e2e:start": "ts-node test/support/prepare-e2e-database.ts && node dist/main",
     "dev": "nest start --watch",
-    "test:coverage": "jest --coverage"
+    "test:coverage": "jest --coverage",
+    "seed": "ts-node src/database/seed/seed.cli.ts",
+    "generar-token": "ts-node src/pedidos/auth/generar-token.cli.ts",
+    "perf:run": "ts-node test/perf/medir-rendimiento.ts"
   },
   "dependencies": {
     "@nestjs/common": "^11.0.1",

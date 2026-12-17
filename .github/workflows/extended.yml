@@ -13,6 +13,8 @@ env:
   CI: 'true'
   # Throwaway credentials for the ephemeral service container below; not a secret.
   TEST_DATABASE_URL: postgresql://assessment:ci_only_password@localhost:5432/assessment_test
+  # Throwaway signing key for leader tokens in ephemeral CI runs; not a secret.
+  JWT_SECRET: ci_only_jwt_secret_0123456789abcdef0123456789
 
 jobs:
   browsers:

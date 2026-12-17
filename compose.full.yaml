@@ -24,6 +24,7 @@ x-api-environment: &api-environment
   NODE_ENV: production
   API_PORT: '3000'
   DATABASE_URL: postgresql://${POSTGRES_USER:?set POSTGRES_USER}:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB:?set POSTGRES_DB}
+  JWT_SECRET: ${JWT_SECRET:?set JWT_SECRET (min. 32 chars)}
   CORS_ORIGINS: '' # browser traffic is same-origin through Nginx
   SWAGGER_ENABLED: 'false' # also ignored unless NODE_ENV=development
   LOG_LEVEL: ${API_LOG_LEVEL:-info}

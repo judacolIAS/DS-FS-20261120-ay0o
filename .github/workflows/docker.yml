@@ -37,6 +37,7 @@ jobs:
       POSTGRES_USER: assessment
       POSTGRES_PASSWORD: ci_only_password
       POSTGRES_DB: assessment
+      JWT_SECRET: ci_only_jwt_secret_0123456789abcdef0123456789
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

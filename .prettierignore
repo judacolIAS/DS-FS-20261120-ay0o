@@ -9,3 +9,4 @@ apps/web/src/components/ui
 apps/web/src/index.css
 apps/web/src/lib/utils.ts
 compose.yaml
+docs/REQUIREMENTS.md

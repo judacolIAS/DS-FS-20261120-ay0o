@@ -1,4 +1,7 @@
-import { isSwaggerEnabled, validateEnv } from './env.validation';
+import { isSwaggerEnabled, validateEnv as validateRaw } from './env.validation';
+
+const JWT_SECRET = 'spec-only-secret-with-at-least-32-chars';
+const validateEnv = (raw: Record<string, unknown>) => validateRaw({ JWT_SECRET, ...raw });
 
 const DEV_URL = 'postgresql://u:p@localhost:5432/assessment';
 const TEST_URL = 'postgresql://u:p@localhost:5433/assessment_test';
