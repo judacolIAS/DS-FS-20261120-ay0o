@@ -1,5 +1,5 @@
 import type { z } from 'zod';
-import { ApiError, problemSchema } from './api-error';
+import { ApiError, contratoErrorSchema, problemSchema } from './api-error';
 
 const BASE_URL = (import.meta.env.VITE_API_URL ?? '/api').replace(/\/+$/, '');
 const DEFAULT_TIMEOUT_MS = 10_000;
@@ -14,6 +14,8 @@ export interface RequestOptions {
   /** Serialized as JSON. */
   body?: unknown;
   timeoutMs?: number;
+  /** Extra request headers (e.g. Authorization, Idempotency-Key). */
+  headers?: Record<string, string>;
 }
 
 function buildUrl(path: string, query: RequestOptions['query']): string {
@@ -38,6 +40,21 @@ async function toHttpError(response: Response): Promise<ApiError> {
     body = await response.json();
   } catch {
     body = undefined;
+  }
+  const contrato = contratoErrorSchema.safeParse(body);
+  if (contrato.success) {
+    return new ApiError({
+      kind: 'http',
+      title: contrato.data.codigo,
+      detail: contrato.data.mensaje,
+      status: response.status,
+      requestId,
+      code: contrato.data.codigo,
+      issues: contrato.data.campos.map((campo) => ({
+        field: campo.campo,
+        messages: [campo.mensaje],
+      })),
+    });
   }
   const problem = problemSchema.safeParse(body);
   if (problem.success) {
@@ -93,6 +110,7 @@ export async function apiRequest<T>(
       headers: {
         Accept: 'application/json, application/problem+json',
         ...(hasBody && { 'Content-Type': 'application/json' }),
+        ...options.headers,
       },
       body: hasBody ? JSON.stringify(options.body) : undefined,
     });

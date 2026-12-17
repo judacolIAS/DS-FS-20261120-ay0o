@@ -1,5 +1,6 @@
 import { createBrowserRouter } from 'react-router-dom';
 import { HomePage } from '@/features/home/home-page';
+import { PedidoCampanaPage } from '@/features/pedido-campana/pedido-campana-page';
 import { NotFoundPage } from '@/features/not-found/not-found-page';
 import { SystemStatusPage } from '@/features/system-status/system-status-page';
 import { RouteError } from './route-error';
@@ -15,6 +16,11 @@ export const router = createBrowserRouter([
         errorElement: <RouteError />,
         children: [
           { index: true, element: <HomePage />, handle: { title: 'Home' } satisfies RouteHandle },
+          {
+            path: 'pedido-campana',
+            element: <PedidoCampanaPage />,
+            handle: { title: 'Pedido de campaña' } satisfies RouteHandle,
+          },
           {
             path: 'system-status',
             element: <SystemStatusPage />,
