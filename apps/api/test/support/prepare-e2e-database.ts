@@ -1,3 +1,4 @@
+import { sembrar } from '../../src/database/seed/seed';
 import { prepareE2eDatabase } from './e2e-database';
 
 /**
@@ -8,7 +9,7 @@ const url = process.env.TEST_DATABASE_URL;
 if (url === undefined) {
   throw new Error('TEST_DATABASE_URL must be provided (set by the Playwright config)');
 }
-prepareE2eDatabase(url).catch((error: unknown) => {
+prepareE2eDatabase(url, sembrar).catch((error: unknown) => {
   process.stderr.write(
     `E2E database preparation failed: ${error instanceof Error ? error.message : String(error)}\n`,
   );

@@ -38,8 +38,11 @@ async function withAdmin<T>(adminUrl: string, work: (client: Client) => Promise<
   }
 }
 
-/** Drops (if present) and recreates the E2E database, then applies all migrations. */
-export async function prepareE2eDatabase(e2eUrl: string): Promise<void> {
+/** Drops (if present) and recreates the E2E database, applies all migrations and loads the deterministic campaign seed. */
+export async function prepareE2eDatabase(
+  e2eUrl: string,
+  seed?: (dataSource: DataSource) => Promise<unknown>,
+): Promise<void> {
   const { name, adminUrl } = parseE2eUrl(e2eUrl);
   await withAdmin(adminUrl, async (client) => {
     await client.query(`DROP DATABASE IF EXISTS ${quoteIdent(name)} WITH (FORCE)`);
@@ -58,6 +61,7 @@ export async function prepareE2eDatabase(e2eUrl: string): Promise<void> {
   await dataSource.initialize();
   try {
     await dataSource.runMigrations();
+    await seed?.(dataSource);
   } finally {
     await dataSource.destroy();
   }
