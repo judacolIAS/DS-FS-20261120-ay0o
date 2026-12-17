@@ -1,3 +1,4 @@
+import './shared/zod-setup'; // must stay first: configures Zod before any schema is created
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import './index.css';

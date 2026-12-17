@@ -1,0 +1,33 @@
+# Build context is the repo root (pnpm workspace). Keep it small and secret-free.
+
+# VCS / editor / agent tooling
+.git
+.github
+.claude
+.vscode
+.idea
+CLAUDE.md
+CLAUDE.local.md
+
+# Secrets and local configuration: never baked into images
+.env
+.env.*
+!.env.example
+
+# Dependencies and generated artifacts (rebuilt inside the image)
+**/node_modules
+**/dist
+**/build
+**/coverage
+**/*.tsbuildinfo
+**/.vite
+playwright-report
+test-results
+*.log
+
+# Not needed to build or run the images
+tests
+playwright.config.ts
+docs
+**/*.md
+compose*.yaml

@@ -30,7 +30,12 @@
     "test:e2e:visual": "pnpm build && playwright test --project=visual",
     "test:e2e:update-visual": "pnpm build && playwright test --project=visual --update-snapshots",
     "test:e2e:report": "playwright show-report",
-    "check": "pnpm lint && pnpm typecheck && pnpm test && pnpm test:integration && pnpm build"
+    "check": "pnpm lint && pnpm typecheck && pnpm test && pnpm test:integration && pnpm build",
+    "docker:full:config": "docker compose -f compose.yaml -f compose.full.yaml config",
+    "docker:full:up": "docker compose -f compose.yaml -f compose.full.yaml up -d --build --wait",
+    "docker:full:ps": "docker compose -f compose.yaml -f compose.full.yaml ps",
+    "docker:full:logs": "docker compose -f compose.yaml -f compose.full.yaml logs --tail=100",
+    "docker:full:down": "docker compose -f compose.yaml -f compose.full.yaml down"
   },
   "devDependencies": {
     "@axe-core/playwright": "^4.14.1",
