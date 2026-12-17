@@ -6,9 +6,14 @@ Follow the assessment rules and specification first, then the evaluation rubric 
 
 ## Operating modes
 
-- **Preparation mode (current default):** the 120 minute assessment has NOT started. Only domain-independent infrastructure may be built (tooling, scaffolding, configs, CI, docs templates), in phases requested by the human; never go beyond the requested phase. No business-specific functionality, entities, endpoints or UI. Everything must be reproducible, maintainable and verifiable. Environment: Windows, PowerShell; provide PowerShell-compatible commands.
-- **Assessment mode:** entered only when the human explicitly states the assessment has started and supplies the specification. The time budget, minute checkpoints and business implementation below apply only in this mode.
-- If the mode is unclear, assume preparation mode and ask.
+State the current mode at the start of any substantial task. If unclear, assume preparation mode and ask.
+
+- **Preparation mode (default):** the 120 minute assessment has NOT started. Only domain-independent infrastructure (tooling, scaffolding, configs, CI, docs templates, skills) in phases requested by the human; never go beyond the requested phase. No business-specific functionality, entities, endpoints or UI. Everything reproducible, maintainable, verifiable. Environment: Windows, PowerShell; give PowerShell-compatible commands.
+- **Assessment mode:** entered only when the human explicitly states the assessment has started and supplies the specification. The time budget, minute checkpoints and business implementation apply only here. Never invent requirements; record ambiguities and pick reversible defaults.
+
+## Skills and scoped rules
+
+Manual skills in `.claude/skills`: `analyze-requirements`, `implement-feature`, `diagnose-problem`, `review-solution` (read-only), `delegate-feature`, `finalize-assessment`. The first two refuse to run in preparation mode. Path-scoped rules for API, web and tests/CI live in `.claude/rules`. Evidence log: `docs/ASSESSMENT.md`.
 
 ## Workflow
 
