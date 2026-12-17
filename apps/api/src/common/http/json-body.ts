@@ -1,14 +1,20 @@
 import { BadRequestException, PayloadTooLargeException } from '@nestjs/common';
-import { json, type ErrorRequestHandler, type RequestHandler } from 'express';
+import { json, urlencoded, type ErrorRequestHandler, type RequestHandler } from 'express';
 
-export const JSON_BODY_LIMIT = '100kb';
+export const BODY_LIMIT = '100kb';
 
 /**
  * Registered before Nest initialises, which makes Nest skip its own JSON
  * parser. Owning it lets us replace parser errors (whose messages can echo
  * fragments of the request body) with fixed, safe messages.
  */
-export const jsonBodyParser: RequestHandler = json({ limit: JSON_BODY_LIMIT });
+export const jsonBodyParser: RequestHandler = json({ limit: BODY_LIMIT });
+
+/** Same reasoning for urlencoded bodies, otherwise oversized forms surface as a generic 500. */
+export const urlencodedBodyParser: RequestHandler = urlencoded({
+  extended: false,
+  limit: BODY_LIMIT,
+});
 
 function errorType(error: unknown): string | undefined {
   return typeof error === 'object' && error !== null && 'type' in error

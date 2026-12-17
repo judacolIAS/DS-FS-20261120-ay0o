@@ -7,7 +7,7 @@ import {
   REQUEST_ID_HEADER,
   requestContextMiddleware,
 } from './common/http/request-context.middleware';
-import { jsonBodyErrorMapper, jsonBodyParser } from './common/http/json-body';
+import { jsonBodyErrorMapper, jsonBodyParser, urlencodedBodyParser } from './common/http/json-body';
 import { createValidationPipe } from './common/http/validation';
 import { JsonLogger } from './common/logging/json-logger';
 import { type Env, isSwaggerEnabled } from './config/env.validation';
@@ -40,6 +40,7 @@ export function configureApp(app: NestExpressApplication): void {
   });
 
   app.use(jsonBodyParser);
+  app.use(urlencodedBodyParser);
   app.use(jsonBodyErrorMapper);
 
   app.setGlobalPrefix(API_PREFIX);

@@ -159,6 +159,15 @@ describe('API infrastructure (real test database)', () => {
       expect(bodyOf(res).status).toBe(413);
     });
 
+    it('returns 413 for oversized urlencoded bodies', async () => {
+      const res = await http()
+        .post('/api/probe/validate')
+        .type('form')
+        .send(`a=${'x'.repeat(200_000)}`)
+        .expect(413);
+      expect(bodyOf(res).status).toBe(413);
+    });
+
     it('hides internal error details on unhandled exceptions', async () => {
       const res = await http().get('/api/probe/boom').expect(500);
       expect(res.body).toMatchObject({

@@ -1,75 +1,47 @@
-# React + TypeScript + Vite
+# Web (React + Vite) — frontend foundation
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+Domain-independent only: no business entities, authentication or global client state beyond TanStack Query.
 
-Currently, two official plugins are available:
+## Commands (PowerShell, repo root)
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
-
-## React Compiler
-
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
-
-## Expanding the ESLint configuration
-
-If you are developing a production application, we recommend updating the configuration to enable type-aware lint rules:
-
-```js
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
-
-      // Remove tseslint.configs.recommended and replace with this
-      tseslint.configs.recommendedTypeChecked,
-      // Alternatively, use this for stricter rules
-      tseslint.configs.strictTypeChecked,
-      // Optionally, add this for stylistic rules
-      tseslint.configs.stylisticTypeChecked,
-
-      // Other configs...
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
-
+```powershell
+pnpm dev            # API (http://localhost:3000)   — terminal 1
+pnpm dev:web        # web (http://localhost:5173)   — terminal 2; /api is proxied to the API
+pnpm lint; pnpm typecheck; pnpm build   # run for api and web
 ```
 
-You can also install [eslint-plugin-react-x](https://npmx.dev/package/eslint-plugin-react-x) and [eslint-plugin-react-dom](https://npmx.dev/package/eslint-plugin-react-dom) for React-specific lint rules:
+The Vite proxy target and ports come from the root `.env` (`API_PORT`, `WEB_PORT`), the same file the API reads.
+Only `VITE_*` variables reach browser code. `VITE_API_URL` defaults to the relative `/api`.
 
-```js
-// eslint.config.js
-import reactX from 'eslint-plugin-react-x'
-import reactDom from 'eslint-plugin-react-dom'
-
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
-      // Enable lint rules for React
-      reactX.configs['recommended-typescript'],
-      // Enable lint rules for React DOM
-      reactDom.configs.recommended,
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
+## Layout
 
 ```
+src/
+  main.tsx, index.css     entry, design tokens (unchanged shadcn tokens)
+  app/                    providers, router, root layout, error boundaries, query client
+  components/ui/          generated shadcn/Radix primitives (do not hand-edit)
+  shared/api/             typed fetch client, ApiError, read-retry policy
+  shared/components/      PageHeader, LoadingState, EmptyState, ErrorState, QueryState
+  shared/forms/           useZodForm, TextField, applyApiErrors
+  features/<name>/        one folder per feature (home, not-found, system-status)
+```
+
+## Conventions
+
+- **API access**: `apiGet(path, zodSchema, { signal })` / `apiRequest(method, path, …)`. Relative `/api`, 10 s timeout,
+  response validated by Zod, 204 → `undefined`, every failure is an `ApiError` (`kind`, `status`, `requestId`, field `issues`).
+  Caller cancellation rethrows the original `AbortError` (TanStack Query passes its `signal`).
+- **Retries**: queries retry at most twice, only for network/timeout/408/429/502/503/504, with 1 s → 4 s backoff.
+  Mutations never retry (`retry: false`). Health probes opt out of retries so a 503 is shown as-is.
+- **Query keys**: per-feature factory (`systemStatusKeys`). Mutations must invalidate affected keys explicitly in `onSuccess`/`onSettled`.
+- **States**: use `QueryState` (loading → error → empty → success) for query-backed views.
+- **Forms**: Zod schema → `useZodForm` → `<FormProvider>` + `<form noValidate>` + `TextField`; map backend 400 with `applyApiErrors`.
+- **Accessibility**: skip link, landmarks, one `<h1>` per page, focus moves to `<main>` and `document.title` updates on navigation,
+  status conveyed by text + icon (not colour alone), `role="status"` live region on the status page.
+
+## Verification and limitations
+
+At the time of writing there is **no frontend test runner**
+(Vitest/RTL, axe, Playwright are not installed), so unit/a11y/visual tests are not implemented.
+WCAG 2.2 AA is a target, not a claim: no axe run or manual screen-reader review has been done.
+The production bundle is a single ~745 kB chunk (no route-level code splitting yet).
