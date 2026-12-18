@@ -18,7 +18,13 @@ pnpm --silent token:lider --zona Z-112     # copia el token
 
 Abre **http://localhost:5173/pedido-campana**, pega el token y busca `A-10233` (zona Z-112; `A-10587` también es Z-112; `A-20941` y `A-20977` requieren un token de zona `Z-207`). Si el puerto 5173 muestra otra aplicación, otro proceso de Vite lo ocupa: ciérralo y reinicia `pnpm dev` desde esta carpeta.
 
-**Modo contenedores (`pnpm docker:up`, web en http://localhost:8080/pedido-campana):** construye las imágenes con el código actual (**vuelve a ejecutar `pnpm docker:up` después de cambiar código**: las imágenes antiguas no traen la pantalla y responden "página no encontrada"). Ejecuta las migraciones, pero **no carga la semilla**: el `seed` se niega a correr con `NODE_ENV=production` para no borrar datos por accidente. Con la base de contenedores vacía, la pantalla abre pero toda búsqueda da "asesora no encontrada". Para evaluar con datos usa el modo desarrollo.
+**Modo contenedores (`pnpm docker:up`, web en http://localhost:8080/pedido-campana):** construye las imágenes con el código actual (**vuelve a ejecutar `pnpm docker:up` después de cambiar código**: las imágenes antiguas no traen la pantalla y responden "página no encontrada"). Ejecuta las migraciones, pero **no carga la semilla**: el `seed` se niega a correr con `NODE_ENV=production` para no borrar datos por accidente, así que con la base de contenedores vacía toda búsqueda da "asesora no encontrada". Para cargar los datos de ejemplo en **esa** base (solo la de contenedores; borra sus tablas de negocio) sobrescribe el entorno de forma explícita:
+
+```powershell
+docker compose -f compose.yaml -f compose.full.yaml run --rm --no-deps -e NODE_ENV=development api node dist/database/seed/seed.cli.js
+```
+
+Sale `Seed C14-2026 aplicado: 5 asesoras, 413 pedidos históricos.` Repetirlo restablece el estado original (útil tras registrar pedidos de prueba). Después genera el token con `pnpm --silent token:lider --zona Z-112`.
 
 ## Requisitos
 
