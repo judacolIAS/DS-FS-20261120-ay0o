@@ -4,6 +4,7 @@ import request from 'supertest';
 import { DataSource } from 'typeorm';
 import { AppModule } from '../../src/app.module';
 import { configureApp } from '../../src/app.setup';
+import { ASESORAS } from '../../src/database/seed/datos-c14';
 import { sembrar } from '../../src/database/seed/seed';
 import { firmarJwt } from '../../src/pedidos/auth/jwt-hs256';
 import { ReferenciaRepository } from '../../src/pedidos/persistencia/referencia.repository';
@@ -384,6 +385,32 @@ describe('Pedidos de campaña (PostgreSQL real, base aislada)', () => {
       expect(r.body).toMatchObject({ pedidos: 413, cupoDisponible: 5_110_000 - 527_900 });
     });
 
+    it('ninguna asesora sembrada expone cédula, celular ni cuenta completos, ni en éxito ni en errores', async () => {
+      const sensibles = ASESORAS.flatMap((a) => [
+        a.cedula,
+        a.celular,
+        a.cuentaPago,
+        a.cuentaPago.split(' ').at(-1) ?? '',
+      ]);
+      for (const asesora of ASESORAS) {
+        const res = await resumen(asesora.codigo, asesora.zona).expect(200);
+        const cuerpoCrudo = res.text;
+        for (const valor of sensibles) {
+          expect(cuerpoCrudo).not.toContain(valor);
+        }
+        expect(cuerpoCrudo).not.toMatch(/celular|telefono|teléfono/i);
+        expect(res.headers['cache-control']).toBe('no-store');
+      }
+      // Los errores tampoco reflejan datos personales.
+      const rechazo = await resumen('A-20941', 'Z-112').expect(403);
+      const error = await registrar(pedido('A-20941', linea('P-3301')), 'Z-112').expect(403);
+      for (const texto of [rechazo.text, error.text]) {
+        for (const valor of sensibles) {
+          expect(texto).not.toContain(valor);
+        }
+      }
+    });
+
     it('no expone datos personales ni campos de más', async () => {
       const res = await resumen('A-11002').expect(200);
       const texto = JSON.stringify(res.body);
@@ -417,6 +444,35 @@ describe('Pedidos de campaña (PostgreSQL real, base aislada)', () => {
       expect(segundo.body).toEqual(primero.body);
       expect(await contarPedidos('A-20977')).toBe(1);
       expect(cuerpoDe(await resumen('A-20977', 'Z-207')).cupoDisponible).toBe(cupo);
+    });
+
+    it('respuesta perdida: el servidor ya confirmó, el reintento con la clave y carga originales no duplica y el cupo se consume una sola vez', async () => {
+      const antes = cuerpoDe(await resumen('A-20977', 'Z-207')).cupoDisponible ?? 0;
+      // El cliente nunca recibió esta respuesta (se descarta); el pedido ya está confirmado.
+      await registrar(cuerpo(), 'Z-207', 'respuesta-perdida').expect(201);
+      const reintento = await registrar(cuerpo(), 'Z-207', 'respuesta-perdida').expect(201);
+      expect(await contarPedidos('A-20977')).toBe(1);
+      // 2 x P-3301 (89.900) + 1 x P-3517 (124.900) = 304.700 a precio de catálogo, descontados una vez.
+      expect(antes - (cuerpoDe(await resumen('A-20977', 'Z-207')).cupoDisponible ?? 0)).toBe(
+        304_700,
+      );
+      const [fila] = await db.query<{ n: number }[]>(
+        'SELECT count(DISTINCT numero)::int AS n FROM pedido WHERE asesora_codigo = $1',
+        ['A-20977'],
+      );
+      expect(fila?.n).toBe(1);
+      expect(cuerpoDe(reintento).numeroPedido).toMatch(/^C14-\d{6}$/);
+    });
+
+    it('dos pedidos intencionales idénticos con claves distintas son válidos: dos pedidos, dos consumos de cupo', async () => {
+      const antes = cuerpoDe(await resumen('A-20977', 'Z-207')).cupoDisponible ?? 0;
+      const a = await registrar(cuerpo(), 'Z-207', 'intencion-a').expect(201);
+      const b = await registrar(cuerpo(), 'Z-207', 'intencion-b').expect(201);
+      expect(cuerpoDe(a).numeroPedido).not.toBe(cuerpoDe(b).numeroPedido);
+      expect(await contarPedidos('A-20977')).toBe(2);
+      expect(antes - (cuerpoDe(await resumen('A-20977', 'Z-207')).cupoDisponible ?? 0)).toBe(
+        609_400,
+      );
     });
 
     it('una solicitud equivalente (líneas en otro orden) es la misma solicitud', async () => {

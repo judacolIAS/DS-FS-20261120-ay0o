@@ -33,6 +33,12 @@ All commands run from the repo root. Full catalogue and CI mapping: `docs/CI.md`
 Aliases kept: `test:web`, `test:web:coverage`, `test:e2e:visual` (= `test:visual`), `test:e2e:update-visual` (= `test:visual:update`), `db:test:up` (= `db:up:test`).
 Note: `test:e2e` used to run the browser matrix; that is now `test:browsers`.
 
+### Pedido de campaña (Part 2)
+
+- Component/unit: `apps/web/src/features/pedido-campana/*.test.*` (MSW fake server that deduplicates by `Idempotency-Key`; jsdom axe without colour contrast).
+- E2E: `tests/e2e/pedido-campana.spec.ts` runs against the real API and the **seeded** `assessment_e2e_test` database (the seed is injected by `apps/api/test/support/prepare-e2e-database.ts`; tokens are signed with `JWT_SECRET` from `.env`). Each desktop browser project registers orders with its own adviser so parallel projects do not interfere; `mobile` skips registration. The "lost response" test lets the server commit and then aborts the response, and asserts every POST carried the same key and the order count rose by exactly one.
+- Not covered: manual keyboard/screen-reader review and a ≥2-minute real outage (see `DECISIONES.md`).
+
 ## Isolation guarantees
 
 - **Integration**: `NODE_ENV=test` uses `TEST_DATABASE_URL` only; `validateEnv` refuses a name not ending in `_test` or equal to `DATABASE_URL`.

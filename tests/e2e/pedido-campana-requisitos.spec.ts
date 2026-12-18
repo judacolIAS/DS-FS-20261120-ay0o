@@ -89,6 +89,7 @@ test.describe('Accesibilidad de la pantalla de registro (axe + teclado) @a11y', 
     page,
   }, info) => {
     test.skip(info.project.name === 'mobile', 'El registro se ejercita en escritorio');
+    test.setTimeout(90_000); // cuatro análisis axe y tres envíos; Firefox bajo carga paralela excedía 30 s
     await iniciarYBuscar(page, 'Z-112', ASESORA_ACCESIBILIDAD[info.project.name] ?? 'A-80001');
 
     // 1) Con datos
