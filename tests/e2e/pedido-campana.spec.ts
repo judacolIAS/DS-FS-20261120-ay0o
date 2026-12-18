@@ -1,59 +1,11 @@
-import { expect, test, type Page } from '@playwright/test';
-import { firmarJwt } from '../../apps/api/src/pedidos/auth/jwt-hs256';
+import { expect, test } from '@playwright/test';
 import { axeViolations } from './support/axe';
-
-// Contra la API real y la base `*_e2e_test` sembrada. Cada proyecto de navegador registra pedidos
-// con su propia asesora para que las ejecuciones en paralelo no se interfieran.
-const ASESORA_POR_PROYECTO: Record<string, { codigo: string; zona: string }> = {
-  chromium: { codigo: 'A-20941', zona: 'Z-207' },
-  chrome: { codigo: 'A-20977', zona: 'Z-207' },
-  msedge: { codigo: 'A-10587', zona: 'Z-112' },
-  firefox: { codigo: 'A-11002', zona: 'Z-112' },
-  mobile: { codigo: 'A-10233', zona: 'Z-112' },
-};
-
-function tokenDeLider(zona: string): string {
-  const secreto = process.env.JWT_SECRET;
-  if (secreto === undefined) {
-    throw new Error('JWT_SECRET es necesario (.env o entorno) para firmar el token de prueba');
-  }
-  return firmarJwt(
-    { sub: `e2e-${zona}`, rol: 'lider', zona, exp: Math.floor(Date.now() / 1000) + 3600 },
-    secreto,
-  );
-}
-
-async function iniciarYBuscar(page: Page, zona: string, codigo: string) {
-  await page.goto('/pedido-campana');
-  await page.getByLabel(/Token de prueba/).fill(tokenDeLider(zona));
-  await page.getByRole('button', { name: 'Iniciar sesión' }).click();
-  await page.getByLabel(/^Código de asesora/).fill(codigo);
-  await page.getByRole('button', { name: 'Buscar' }).click();
-  await expect(page.getByRole('heading', { name: /^Resumen de / })).toBeVisible();
-}
-
-async function pedidosRegistrados(page: Page): Promise<number> {
-  const texto = await page
-    .getByText('Pedidos registrados')
-    .locator('xpath=following-sibling::dd')
-    .innerText();
-  return Number(texto);
-}
-
-async function llenarPedido(page: Page) {
-  const lineas = [
-    ['P-3315', '1'],
-    ['P-3420', '1'],
-    ['P-3502', '1'],
-  ] as const;
-  for (const [indice, [codigo, cantidad]] of lineas.entries()) {
-    if (indice > 0) {
-      await page.getByRole('button', { name: 'Agregar línea' }).click();
-    }
-    await page.getByLabel('Código de producto').nth(indice).fill(codigo);
-    await page.getByLabel('Cantidad').nth(indice).fill(cantidad);
-  }
-}
+import {
+  ASESORA_POR_PROYECTO,
+  iniciarYBuscar,
+  llenarPedido,
+  pedidosRegistrados,
+} from './support/pedido-campana';
 
 test.describe('Pedido de campaña (API real) @smoke', () => {
   test.describe.configure({ mode: 'serial' });
@@ -139,7 +91,11 @@ test.describe('Pedido de campaña (API real) @smoke', () => {
     page.on('request', (r) => {
       if (r.method() === 'POST') claves.push(r.headers()['idempotency-key'] ?? '');
     });
-    await page.getByRole('button', { name: 'Reintentar ahora' }).click();
+    // El reintento manual compite con el automático (2 s): si este ya ocurrió, el botón ya no está.
+    await page
+      .getByRole('button', { name: 'Reintentar ahora' })
+      .click({ timeout: 1_500 })
+      .catch(() => undefined);
     await expect(page.getByText(/Pedido C14-\d+ registrado/)).toBeVisible();
     // Puede haber reintentos automáticos acotados además del manual: todos deben usar la misma clave.
     expect(claves.length).toBeGreaterThanOrEqual(2);

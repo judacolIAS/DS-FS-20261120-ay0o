@@ -1,5 +1,5 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { FormProvider } from 'react-hook-form';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
@@ -85,6 +85,15 @@ function PantallaPedido() {
     }
   }, [resumen.isError, resumen.error, sesion]);
 
+  const avisoExito = useRef<HTMLDivElement>(null);
+  const registrado = envio.estado.fase === 'registrado';
+  useEffect(() => {
+    // El botón enviado quedó deshabilitado y perdió el foco: se lleva al aviso de éxito.
+    if (registrado) {
+      avisoExito.current?.focus();
+    }
+  }, [registrado]);
+
   const ocupado = envio.estado.fase === 'enviando' || envio.estado.fase === 'incierto';
 
   return (
@@ -129,7 +138,7 @@ function PantallaPedido() {
       )}
 
       {envio.estado.fase === 'registrado' && (
-        <Alert role="status">
+        <Alert role="status" tabIndex={-1} ref={avisoExito}>
           <AlertTitle>Pedido {envio.estado.pedido.numeroPedido} registrado</AlertTitle>
           <AlertDescription className="text-foreground!">
             Valor a precio de catálogo: {formatearPesos(envio.estado.pedido.valorCatalogo)}, de los
