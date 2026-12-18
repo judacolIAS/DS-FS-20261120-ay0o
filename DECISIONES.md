@@ -1,6 +1,6 @@
 # Registro de decisiones — DS-FS-20261120-ay0o
 
-Inicio: 17:35 (registrada por la persona evaluada) 
+Inicio: 17:35 (registrada por la persona evaluada)
 
 Fin de la Parte 1: _17:56 pm_
 
