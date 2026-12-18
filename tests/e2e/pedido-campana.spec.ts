@@ -80,7 +80,7 @@ test.describe('Pedido de campaña (API real) @smoke', () => {
       }
       claves.push(route.request().headers()['idempotency-key'] ?? '');
       await route.fetch();
-      await route.abort('connectionreset');
+      await route.abort('connectionreset').catch(() => undefined); // si el navegador ya lo cerró, no es un fallo de la prueba
     });
     await page.getByRole('button', { name: 'Registrar pedido' }).click();
     await expect(page.getByText('No sabemos si el pedido se registró')).toBeVisible();
