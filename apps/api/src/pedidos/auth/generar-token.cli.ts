@@ -3,7 +3,7 @@ import { firmarJwt } from './jwt-hs256';
 
 /**
  * Genera un token de PRUEBA firmado con JWT_SECRET (no hay API de autenticación en este corte).
- *   pnpm token -- --zona Z-112 [--sub lider-112] [--rol lider] [--minutos 60]
+ *   pnpm --silent token:lider --zona Z-112 [--sub lider-112] [--rol lider] [--minutos 60]
  */
 function argumento(nombre: string, porDefecto: string): string {
   const indice = process.argv.indexOf(`--${nombre}`);
@@ -15,7 +15,7 @@ const zona = argumento('zona', 'Z-112');
 const minutos = Number(argumento('minutos', '60'));
 if (!/^Z-\d{3}$/.test(zona) || !Number.isInteger(minutos) || minutos <= 0) {
   process.stderr.write(
-    'Uso: pnpm token -- --zona Z-112 [--sub <usuario>] [--rol lider] [--minutos 60]\n',
+    'Uso: pnpm --silent token:lider --zona Z-112 [--sub <usuario>] [--rol lider] [--minutos 60]\n',
   );
   process.exit(1);
 }
