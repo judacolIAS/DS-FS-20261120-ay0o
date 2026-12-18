@@ -1,6 +1,6 @@
 # Portal Líder — registro de pedidos de campaña (DS-FS-20261120-ay0o)
 
-Corte vertical de **Parte 1** (API y persistencia) sobre un monolito NestJS 11 + TypeORM + PostgreSQL 17 (`apps/api`) y una base React (`apps/web`, sin pantalla de pedidos todavía). Estado detallado al final. Decisiones y supuestos: `DECISIONES.md`.
+Cortes verticales de **Parte 1** (API y persistencia) y **Parte 2** (pantalla "Pedido de campaña") sobre un monolito NestJS 11 + TypeORM + PostgreSQL 17 (`apps/api`) y React 19 + Vite (`apps/web`). Estado detallado al final. Decisiones y supuestos: `DECISIONES.md`; análisis del incidente: `INCIDENTE.md`; riesgos: `RIESGOS.md`; guía para agregar la anulación de pedidos: `GUIA-EXTENSION.md`.
 
 ## Requisitos
 
@@ -68,7 +68,8 @@ Contrato (sección 4.2 del enunciado): `POST /api/v1/campanas/{campana}/pedidos`
 ```powershell
 pnpm check                                   # lint, formato, tipos, pruebas unitarias (API y web), pruebas de herramientas y build
 pnpm db:up:test                              # PostgreSQL aislado para pruebas (puerto 5433, base assessment_test)
-pnpm test:integration                        # 68 pruebas contra PostgreSQL real, incluidas las concurrentes y los seeds
+pnpm test:integration                        # 73 pruebas contra PostgreSQL real, incluidas las concurrentes y los seeds
+pnpm test:negocio                            # UN comando: unitarias + integración + build + E2E de negocio (chromium, Chrome, Edge, Firefox, móvil)
 pnpm perf                                    # medición de rendimiento (resumen y registro); ver más abajo
 pnpm check:full                              # todo lo anterior + Playwright (todos los proyectos)
 ```
@@ -79,10 +80,31 @@ Las pruebas de integración nunca tocan la base de desarrollo: exigen una base c
 
 ```powershell
 pnpm db:up:test
-pnpm perf        # variables opcionales: PERF_RESUMENES, PERF_RESUMEN_CONCURRENCIA, PERF_PEDIDOS, PERF_PEDIDOS_CONCURRENCIA
+pnpm perf        # ≈ 80 s; escribe un informe JSON en la salida estándar
 ```
 
-Levanta la API real sobre la base `_test`, siembra, deja a A-10587 con 450 pedidos y mide por HTTP. Imprime entorno, carga y p50/p95/p99. Es una medición **local** (cliente y servidor en la misma máquina, sin red): no demuestra el objetivo de 1.200 tabletas. Resultado de la ejecución registrada: `DECISIONES.md` → "Qué probé y qué no".
+Usa la API real sobre la base `_test` (rechaza otras). Primero ejecuta la semilla **intacta** (A-10587 sigue con exactamente 412 pedidos) y luego crea una **fixture aislada** (`apps/api/test/perf/fixture-rendimiento.ts`): A-90001, empresaria con exactamente 450 pedidos (la que se consulta), y 200 asesoras de escritura con cupo máximo para que los POST medidos sean 201 y no rechazos por cupo.
+
+- **Fase 1, carga modelada de 1.200 tabletas activas** (modelo abierto con tiempo de reflexión): cada tableta alterna reflexión ~ Exponencial(media 30 s) y una petición; 15 % registros (POST) y 85 % consultas (GET); 60 s; arranque escalonado; generador pseudoaleatorio con semilla (`PERF_SEMILLA`). Tasa teórica = 1.200 / 30 s = **40 peticiones/s**. _Tabletas activas no son peticiones simultáneas_: las simultáneas ≈ tasa × latencia y el informe muestra el máximo observado.
+- **Fase 2, saturación**: bucle cerrado sin reflexión con 50 peticiones simultáneas (2.000 GET y 300 POST).
+- El programa **falla** si alguna respuesta no es 200 (GET) o 201 (POST) o si el conteo de pedidos no cuadra con los 201 recibidos.
+- Variables: `PERF_TABLETAS`, `PERF_REFLEXION_S`, `PERF_PROPORCION_ESCRITURA`, `PERF_DURACION_S`, `PERF_ASESORAS_ESCRITURA` (1 = peor caso de bloqueo de fila), `PERF_SAT_RESUMENES`, `PERF_SAT_PEDIDOS`, `PERF_SAT_CONCURRENCIA`, `PERF_SEMILLA`.
+
+Es una medición **local**: cliente y servidor comparten proceso, CPU y PostgreSQL de Docker en una sola máquina, sin red real, y es una sola ejecución. La capacidad de producción con 1.200 tabletas reales **no está verificada**. Resultados registrados: `DECISIONES.md` → "Qué probé y qué no".
+
+## Parte 2: pantalla "Pedido de campaña"
+
+```powershell
+pnpm db:up; pnpm db:migrate; pnpm db:seed   # base de desarrollo con la semilla
+pnpm dev                                    # web en http://localhost:5173/pedido-campana
+pnpm --silent token:lider --zona Z-112      # token de prueba (pegarlo en la pantalla)
+```
+
+Flujo: pegar el token → buscar una asesora (p. ej. `A-10233`) → ver el resumen enmascarado → agregar líneas (`P-3315` x1, ...) → **Registrar pedido**. Los códigos `AV-` se marcan como ayuda de venta. La pantalla no está en el menú superior (ver D-17); se abre por la URL.
+
+- **Privacidad:** token, resumen y borrador solo en memoria; **recargar/cerrar la pestaña o cerrar sesión descarta el borrador** (D-18).
+- **Conexión:** sin sondeos; si se pierde la respuesta del registro el pedido queda "incierto", se conserva y se reintenta con la **misma** clave de idempotencia (manual, automático acotado o al volver la red) (D-19).
+- **Pruebas:** `pnpm test:negocio` (todo lo de negocio en un comando; requiere `pnpm db:up:test`, Chrome y Edge instalados), `pnpm --filter web test` (componentes), `tests/e2e/pedido-campana*.spec.ts` contra API y base `assessment_e2e_test` reales y sembradas (incluye una prueba de 2 minutos reales sin conexión, solo en chromium). Resultados reales y límites en `DECISIONES.md`.
 
 ## Estructura de la Parte 1
 
@@ -96,7 +118,7 @@ apps/api/src/pedidos/
 apps/api/src/database/migrations/1781000000000-PedidosCampana.ts
 apps/api/src/database/seed/  datos de 4.1 y siembra determinista
 apps/api/test/integration/pedidos.integration-spec.ts
-apps/api/test/perf/medir-rendimiento.ts
+apps/api/test/perf/{medir-rendimiento,fixture-rendimiento}.ts
 ```
 
 ## Variables de entorno (`.env`, validadas al arrancar; ver `.env.example`)
@@ -120,15 +142,16 @@ Despliegue completo en contenedores (`pnpm docker:up`, requiere `JWT_SECRET` en 
 
 ## Estado de implementación y limitaciones
 
-| Requisito                                                      | Estado                                                                                   |
-| -------------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
-| Dos endpoints y contratos 4.2, errores por campo               | implementado y probado (integración)                                                     |
-| Cálculo de ganancia/cupo/mínimo, políticas puras               | implementado y probado (unitarias e integración)                                         |
-| JWT HS256, zona en cada petición incluidas repeticiones        | implementado y probado                                                                   |
-| Bloqueo pesimista, sin sobregiro, número generado por la BD    | implementado y probado con transacciones concurrentes reales                             |
-| Idempotencia                                                   | implementado y probado; sin el encabezado no hay deduplicación (por diseño del contrato) |
-| Seed (412 pedidos, 18.640.000, 410.000 en ayudas)              | implementado y probado                                                                   |
-| Rendimiento (p95 resumen ≤ 300 ms, registro ≤ 500 ms)          | medido **en local**, ver `DECISIONES.md`; no verificado con 1.200 tabletas               |
-| Interfaz (Parte 2), INCIDENTE/RIESGOS/GUIA-EXTENSION (Parte 3) | **no implementado** en este bloque                                                       |
+| Requisito                                                   | Estado                                                                                                         |
+| ----------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
+| Dos endpoints y contratos 4.2, errores por campo            | implementado y probado (integración)                                                                           |
+| Cálculo de ganancia/cupo/mínimo, políticas puras            | implementado y probado (unitarias e integración)                                                               |
+| JWT HS256, zona en cada petición incluidas repeticiones     | implementado y probado                                                                                         |
+| Bloqueo pesimista, sin sobregiro, número generado por la BD | implementado y probado con transacciones concurrentes reales                                                   |
+| Idempotencia                                                | implementado y probado; sin el encabezado no hay deduplicación (por diseño del contrato)                       |
+| Seed (412 pedidos, 18.640.000, 410.000 en ayudas)           | implementado y probado                                                                                         |
+| Rendimiento (p95 resumen ≤ 300 ms, registro ≤ 500 ms)       | medido **en local**, ver `DECISIONES.md`; no verificado con 1.200 tabletas                                     |
+| Interfaz "Pedido de campaña" (Parte 2)                      | implementada; probada con Vitest y Playwright (ver `DECISIONES.md`); sin revisión manual de lector de pantalla |
+| INCIDENTE/RIESGOS/GUIA-EXTENSION (Parte 3)                  | documentos escritos; la anulación **no** está implementada (solo la guía)                                      |
 
 Limitaciones conocidas: los datos personales se guardan sin cifrar en la base; el JSON malformado responde con el formato `problem+json` de la infraestructura base (no el de la sección 4.2); la numeración usa una secuencia global; los históricos son fixtures con precios sintéticos (supuesto S-2); no hay limitación de tasa ni rotación de llaves.
