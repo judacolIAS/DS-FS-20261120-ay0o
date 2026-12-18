@@ -23,6 +23,7 @@
     "test:web": "pnpm --filter web test",
     "test:web:coverage": "pnpm --filter web test:coverage",
     "test:integration": "pnpm --filter api test:integration",
+    "test:negocio": "pnpm test && pnpm test:integration && pnpm build && node scripts/run-playwright.mjs test pedido-campana --project=chromium --project=chrome --project=msedge --project=firefox --project=mobile",
     "perf": "cross-env NODE_ENV=test LOG_LEVEL=silent pnpm --filter api perf:run",
     "e2e:install": "playwright install chromium firefox",
     "test:e2e": "pnpm build && node scripts/run-playwright.mjs test --project=chromium",
