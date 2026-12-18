@@ -2,6 +2,24 @@
 
 Cortes verticales de **Parte 1** (API y persistencia) y **Parte 2** (pantalla "Pedido de campaña") sobre un monolito NestJS 11 + TypeORM + PostgreSQL 17 (`apps/api`) y React 19 + Vite (`apps/web`). Estado detallado al final. Decisiones y supuestos: `DECISIONES.md`; análisis del incidente: `INCIDENTE.md`; riesgos: `RIESGOS.md`; guía para agregar la anulación de pedidos: `GUIA-EXTENSION.md`.
 
+## Cómo abrir la pantalla (empieza aquí)
+
+> **La pantalla "Pedido de campaña" está en la ruta `/pedido-campana`.** La página de inicio `/` es la base del proyecto (solo "Home" y "System status") y **no enlaza** a la pantalla (decisión D-17 en `DECISIONES.md`: añadir el enlace cambiaba una imagen de referencia visual). Escribe la URL completa.
+
+**Modo desarrollo (recomendado para evaluar; muestra los datos de la semilla):**
+
+```powershell
+pnpm install --frozen-lockfile
+Copy-Item .env.example .env        # y completa JWT_SECRET (ver "Instalación")
+pnpm db:up; pnpm db:migrate; pnpm db:seed
+pnpm dev                           # API :3000 y web :5173
+pnpm --silent token:lider --zona Z-112     # copia el token
+```
+
+Abre **http://localhost:5173/pedido-campana**, pega el token y busca `A-10233` (zona Z-112; `A-10587` también es Z-112; `A-20941` y `A-20977` requieren un token de zona `Z-207`). Si el puerto 5173 muestra otra aplicación, otro proceso de Vite lo ocupa: ciérralo y reinicia `pnpm dev` desde esta carpeta.
+
+**Modo contenedores (`pnpm docker:up`, web en http://localhost:8080/pedido-campana):** construye las imágenes con el código actual (**vuelve a ejecutar `pnpm docker:up` después de cambiar código**: las imágenes antiguas no traen la pantalla y responden "página no encontrada"). Ejecuta las migraciones, pero **no carga la semilla**: el `seed` se niega a correr con `NODE_ENV=production` para no borrar datos por accidente. Con la base de contenedores vacía, la pantalla abre pero toda búsqueda da "asesora no encontrada". Para evaluar con datos usa el modo desarrollo.
+
 ## Requisitos
 
 | Herramienta | Versión                                                               |
